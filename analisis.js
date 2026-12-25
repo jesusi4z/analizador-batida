@@ -336,7 +336,7 @@ function medir(brutos, o, f) {
 
   const orden = M.filter(m => m.estado === 'fallo' || m.estado === 'mejora').sort((a, b) => (b.estado === 'fallo') - (a.estado === 'fallo') || b.sev - a.sev);
   return {
-    factor: f, factorVisto, fps, salto, saltoT, vuelo: ta ? (ta - td) / f : null, batida: rem && !sinApoyo ? (td - t1) / f : null, gr, esc, Hpx, lateral, perfil, frente, dir,
+    fiable: gr >= .55 && gr <= 1.7 && !dudaDespegue, factor: f, factorVisto, fps, salto, saltoT, vuelo: ta ? (ta - td) / f : null, batida: rem && !sinApoyo ? (td - t1) / f : null, gr, esc, Hpx, lateral, perfil, frente, dir,
     eventos: [...(rem && !sinApoyo ? [{ n: 'Apoyo', t: t1 }] : []), { n: 'Punto bajo', t: ts[iB] }, { n: 'Despegue', t: td }, { n: 'Más alto', t: tp }],
     curva: ts.map((t, i) => [t, (hy[i] - hTd) * esc]), fallos: orden, bien: M.filter(m => m.estado === 'ok'), sinMedir: M.filter(m => m.estado === 'nd'), avisos, medidas: M, puntos: fr
   };

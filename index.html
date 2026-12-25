@@ -52,9 +52,10 @@ button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--azul);outline-
   <div class="acc">
     <input type="file" id="vid" accept="video/*"><label class="btn pri" for="vid">Elegir vídeo</label>
     <button class="sec" id="ej">Ver un ejemplo</button>
+    <button class="sec" id="ir-ms" hidden>Mis saltos</button>
     <button class="sec" id="inst" hidden>Instalar en el móvil</button>
   </div>
-  <svg id="tira" viewBox="0 -62 1000 482" role="img" aria-label="Secuencia de un remate: carrera, apoyo, punto bajo, despegue y golpeo"></svg>
+  <svg id="tira" viewBox="0 -100 1000 520" role="img" aria-label="Secuencia de un remate: carrera, apoyo, punto bajo, despegue y golpeo"></svg>
 </header>
 
 <style>
@@ -101,7 +102,7 @@ progress{width:100%;height:14px;accent-color:var(--azul)}
     <li><b>Cuerpo entero</b><span class="nota">Que se vean los pies y las manos desde dos pasos antes hasta la caída.</span></li>
     <li><b>60 fotogramas o más</b><span class="nota">La cámara lenta del móvil va muy bien.</span></li>
     <li id="ios" hidden><b>Tenla como una app</b><span class="nota">En Safari pulsa Compartir y luego «Añadir a pantalla de inicio».</span></li>
-    <li><b>El vídeo no sale de tu móvil</b><span class="nota">Todo el análisis se hace aquí, en la página.</span></li>
+    <li><b>El vídeo no sale de tu móvil</b><span class="nota">Todo el análisis se hace aquí. Solo se guardan las cifras, en este navegador.</span></li>
   </ul>
 </section>
 
@@ -123,7 +124,7 @@ progress{width:100%;height:14px;accent-color:var(--azul)}
 .lista{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 28px}
 .lista li{padding:12px 0;border-top:1px solid var(--ln)}.lista b{display:flex;justify-content:space-between;gap:12px}.lista em{font-style:normal;color:var(--bien)}
 .aviso{background:var(--cam);border-radius:10px;padding:14px 16px}.aviso p+p{margin-top:8px}
-details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}details li{margin-bottom:8px}a{color:var(--azul)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary::-webkit-details-marker{display:none}summary::after{content:'';width:9px;height:9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 0 0 12px}[open]>summary::after{transform:rotate(225deg);margin-top:4px}details li{margin-bottom:8px}a{color:var(--azul)}
 #exp{margin-top:22px;display:grid;gap:12px;justify-items:start}#exp-carga{display:grid;gap:10px;width:100%;max-width:420px;justify-items:start}#exp-paso{font-weight:600}#exp-v{display:block;width:min(100%,300px);aspect-ratio:9/16;border-radius:12px;background:#0c2a7a}#exp-mal{color:var(--mal);font-weight:600}#exp a.btn{text-decoration:none;color:inherit}
 @media(max-width:600px){.fallo{grid-template-columns:minmax(0,1fr)}.fallo canvas{max-width:260px}}
 </style>
@@ -132,6 +133,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <p class="nota" id="origen"></p>
     <h2 id="titular"></h2>
     <div class="cifras" id="cifras"></div>
+    <div id="cmp" hidden><p id="cmp-t"></p><p class="nota" id="cmp-n"></p><div class="acc"><button class="sec" id="cmp-v">Ver mis saltos</button><button class="sec" id="cmp-q">Quitar</button></div></div>
     <div id="exp">
       <button class="pri" id="exp-ir">Crear vídeo del análisis</button>
       <div id="exp-carga" hidden aria-live="polite"><p id="exp-paso">Creando el vídeo…</p><progress id="exp-pro" max="1" value="0"></progress><button class="sec" id="exp-para">Cancelar</button></div>
@@ -154,12 +156,41 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <ul id="fuentes" style="padding-left:20px;margin:0"></ul></details>
   <p class="nota">No sustituye a un entrenador ni a un fisioterapeuta. Si te duele al saltar, para y consúltalo.</p>
 </section>
+
+<style>
+#cmp{margin-top:20px;background:var(--cam);border-radius:12px;padding:16px}#cmp-t{font-weight:700;font-size:18px}#cmp[data-rec=true]{background:var(--sol);color:var(--mar)}#cmp[data-rec=true] .nota{color:inherit}#cmp .acc{margin-top:12px}
+#ms{border-top:12px solid var(--mar)}#ms-lleno,#tj-listo{display:grid;gap:22px}#ms>*+*{margin-top:18px}
+#ms-g{display:flex;flex-wrap:wrap;gap:8px}#ms-g button{min-height:44px;padding:8px 14px;font-size:15px;background:var(--cam);color:var(--ink)}#ms-g button[aria-pressed=true]{background:var(--mar);color:#fff}
+#ms-curva{display:block;width:100%;height:210px;cursor:pointer}#ms-tend{font-weight:600}
+#ms-fallos,#ms-lista{list-style:none;margin:10px 0 0;padding:0}#ms-fallos li{padding:8px 0}#ms-fallos b{display:flex;justify-content:space-between;gap:12px}#ms-fallos span{font-weight:500;white-space:nowrap}
+.barra{height:10px;border-radius:4px;background:var(--cam);margin-top:6px}.barra i{display:block;height:100%;border-radius:4px;background:var(--mal)}
+#ms-lista li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--ln)}#ms-lista span{display:block}#ms-lista em{font-style:normal;color:var(--mal)}#ms-lista button{flex:none;min-height:44px;padding:8px 12px;font-size:15px;box-shadow:inset 0 0 0 1px var(--ln)}
+#tj-listo{gap:12px}#tj-img{display:block;width:min(100%,320px);border-radius:12px}#ms a.btn{text-decoration:none;color:inherit}#ms .acc{margin-top:0}.junto{display:contents}#ms-mal{font-weight:600}
+#ms-imp{position:absolute;width:1px;height:1px;opacity:0}#ms-imp:focus-visible+label{outline:3px solid var(--azul);outline-offset:2px}
+</style>
+<section class="b" id="ms">
+  <h2>Mis saltos</h2>
+  <p id="ms-vacio">Aquí verás tu récord, tu evolución y los fallos que más repites. Cada salto que analices se guarda solo.</p>
+  <div id="ms-lleno" hidden>
+    <div id="ms-g" role="group" aria-label="Tipo de salto"></div>
+    <div class="cifras" id="ms-cifras" style="margin:0"></div>
+    <div class="acc"><button class="pri" id="ms-tj">Crear tarjeta de mi récord</button></div>
+    <div id="tj-listo" hidden><img id="tj-img" alt="Tarjeta con tu récord de salto"><div class="acc"><button class="pri" id="tj-com">Compartir</button><a class="btn sec" id="tj-baja">Descargar</a></div></div>
+    <div id="ms-graf"><h3>Altura de cada salto, en cm</h3><p id="ms-tend" style="margin-top:6px"></p><svg id="ms-curva" role="img"></svg><p class="nota" id="ms-pt"></p></div>
+    <div id="ms-rep"><h3>Fallos que se repiten</h3><p class="nota" id="ms-rep-n"></p><ul id="ms-fallos"></ul></div>
+    <details><summary id="ms-n"></summary><ul id="ms-lista"></ul></details>
+  </div>
+  <p id="ms-mal" role="status" hidden></p>
+  <p class="nota">Se guardan solo las cifras y solo en este navegador. Si borras sus datos, los pierdes: guarda una copia de vez en cuando. Una diferencia pequeña entre dos saltos puede deberse a cómo está grabado el vídeo.</p>
+  <div class="acc"><span id="ms-copia" class="junto"><button class="sec" id="ms-exp">Guardar copia</button></span><input type="file" id="ms-imp" accept="application/json,.json"><label class="btn sec" for="ms-imp">Recuperar copia</label><button class="sec" id="ms-todo">Borrar todo</button></div>
+</section>
 </main>
 
 <script type="module">
 import { analizar, buscarSalto, FUENTES } from './analisis.js';
 import { simular, postura } from './figura.js';
 import { crearVideo } from './exportar.js';
+import { iniciar, guardarSalto, ocultarAviso } from './historial.js';
 
 const $ = i => document.getElementById(i), esp = ms => new Promise(r => setTimeout(r, ms));
 const coma = (n, d = 0) => n.toFixed(d).replace('.', ',');
@@ -168,7 +199,7 @@ const el = (t, txt, c) => { const e = document.createElement(t); if (txt != null
 /* ---------- Dibujo del cuerpo ---------- */
 const HUESOS = [[11, 12], [23, 24], [11, 23], [12, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32]];
 { // Tira de portada
-  const NS = [[.12, 'Carrera'], [.86, 'Apoyo'], [1.04, 'Punto bajo'], [1.225, 'Despegue'], [1.5, 'Golpeo']], X = [95, 285, 480, 670, 850], E = 168, S = 352;
+  const NS = [[.12, 'Carrera'], [.86, 'Apoyo'], [1.04, 'Punto bajo'], [1.225, 'Despegue'], [1.56, 'Golpeo']], X = [95, 285, 480, 670, 850], E = 155, S = 352;
   let h = '<path d="M0 340Q250 326 500 342T1000 338V420H0Z" fill="#0c2a7a" opacity=".14"/><path d="M0 354H1000V420H0Z" fill="#0c2a7a"/>';
   NS.forEach(([t, n], i) => {
     const P = postura(t, { bajo: .68 }), ox = X[i] - P.caderaL[0] * E, q = a => `${(ox + a[0] * E).toFixed(1)} ${(S - a[1] * E).toFixed(1)}`;
@@ -199,11 +230,12 @@ $('conf').addEventListener('change', () => { try { localStorage.setItem(CL, JSON
 const opciones = () => { const a = leer(), h = parseFloat(a.alt); return { tipo: a.tipo, sup: a.sup, mano: a.mano, altura: h >= 90 && h <= 230 ? h / 100 : 1.75, factor: a.cam }; };
 
 /* ---------- Vídeo ---------- */
-const v = $('v'); let url = null, marca = null, parar = false, ocupado = false;
+const v = $('v'); let firma = '', url = null, marca = null, parar = false, ocupado = false;
 const fallo = m => { $('error').textContent = m || ''; $('error').hidden = !m; };
 $('vid').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   if (url) URL.revokeObjectURL(url);
+  firma = `${f.name}|${f.size}|${f.lastModified}`;
   url = URL.createObjectURL(f); marca = null; pintaMarca(); fallo(''); $('res').hidden = true; $('prev').hidden = false;
   v.src = url; v.load(); $('prev').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
@@ -317,7 +349,7 @@ $('ir').addEventListener('click', async () => {
       await esp(0);
     }
     const r = analizar(fr, op); if (r.error) throw new Error('medir:' + r.error);
-    paso('Listo', 1); mostrar(r, cua, op, false);
+    paso('Listo', 1); mostrar(r, cua, op, false); guardarSalto(r, op, firma);
   } catch (e) {
     const m = String(e.message || e); if (m !== 'cancelado') console.error(e);
     fallo(m === 'cancelado' ? '' : m === 'nadie' ? 'No veo a nadie de cuerpo entero. Prueba con un vídeo más cercano y con buena luz.' : m === 'salto' ? 'Veo a la persona, pero no encuentro el salto. Para el vídeo en el salto, toca al jugador y vuelve a analizar.' : m.startsWith('medir:') ? m.slice(6) + ' Para el vídeo en el salto, toca al jugador y vuelve a analizar.' : m === 'buscar' ? 'El navegador no consigue avanzar por el vídeo. Prueba a exportarlo como MP4.' : 'No he podido cargar el detector. Comprueba la conexión y vuelve a intentarlo. Detalle: ' + m.replace('descarga:', '').slice(0, 120));
@@ -391,7 +423,7 @@ function mostrar(r, cuadros, op, ejemplo) {
   alto1(); R = r; C = cuadros; foco = []; $('res').hidden = false;
   const F = r.fallos, sup = op.sup === 'arena' ? 'arena' : 'pista';
   $('origen').textContent = (ejemplo ? 'Ejemplo con una figura simulada. ' : '') + (op.tipo === 'remate' ? 'Remate o saque en salto' : 'Bloqueo') + ' en ' + sup + (r.factor > 1 ? `, cámara lenta ×${r.factor}` : '');
-  limpiaExp(); titExp = $('origen').textContent;
+  ocultarAviso(); limpiaExp(); titExp = $('origen').textContent;
   $('titular').textContent = F.length ? F[0].texto.t + (F.length > 1 ? ': empieza por ahí' : '') : r.bien.length >= 4 ? 'Batida limpia: no veo fallos claros' : 'No veo fallos claros, pero he medido poco';
   $('cifras').replaceChildren(...[['Altura del salto', Math.round(r.salto * 100), 'cm'], r.batida && ['De apoyo a despegue', coma(r.batida, 2), 's'], r.vuelo && ['Tiempo en el aire', coma(r.vuelo, 2), 's']].filter(Boolean).map(([n, x, u]) => { const d = el('div'), s = el('span', x, 'num'); s.append(el('small', ' ' + u)); d.append(s, el('span', n, 'nota')); return d; }));
   $('avisos').hidden = !r.avisos.length; $('avisos').replaceChildren(...r.avisos.map(t => el('p', t)));
@@ -421,6 +453,8 @@ function mostrar(r, cuadros, op, ejemplo) {
 }
 $('fuentes').replaceChildren(...FUENTES.map(([n, u, d]) => { const l = el('li'), x = el('a', n); x.href = u; l.append(x, '. ' + d); return l; }));
 $('ej').addEventListener('click', () => { if (ocupado) return; const op = { ...opciones(), tipo: 'remate', mano: 'der', altura: 1.8, factor: 'auto' }; mostrar(analizar(simular({ salto: .38, bajo: .72, atras: 42, vuelo: 2.2, adelanto: .16, brazoIzq: 58 }), op), null, op, true); });
+
+iniciar();
 
 /* ---------- Instalación y uso sin conexión ---------- */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });

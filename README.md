@@ -20,6 +20,7 @@ Se puede instalar en el móvil desde el navegador y funciona sin conexión despu
 | `analisis.js` | Medidas, límites de cada fallo, correcciones y ejercicios |
 | `figura.js` | Salto simulado para la portada, el ejemplo y las pruebas |
 | `exportar.js` | Vídeo MP4 con el resultado para compartir |
+| `historial.js` | «Mis saltos»: récord, evolución, fallos repetidos y tarjeta. Se guarda en el navegador |
 | `sw.js` | Uso sin conexión |
 | `pruebas/sim.mjs` | Comprueba el análisis con saltos de medidas conocidas: `node pruebas/sim.mjs` |
 | `detector/` | MediaPipe Pose (Google) |

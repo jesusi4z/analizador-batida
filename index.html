@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analizador de batida</title>
+<!-- Solo se permite conectar con esta misma web: el vídeo no sale y la librería no puede enviar estadísticas -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Sube un vídeo de un remate, un saque en salto o un bloqueo y mira qué falla en la batida y cómo corregirlo. El vídeo no sale de tu móvil.">
+<meta property="og:title" content="Analizador de batida">
+<meta property="og:description" content="Qué falla en tu batida de voleibol o vóley playa y cómo corregirlo, a partir de un vídeo.">
+<meta property="og:image" content="https://jesusi4z.github.io/analizador-batida/iconos/icono-512.png">
+<meta name="theme-color" content="#ffcf1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Batida">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fuentes/barlow-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fuentes/barlow-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fuentes/barlow-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fuentes/barlow-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fuentes/barlow-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fuentes/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+:root{color-scheme:light dark;--sol:light-dark(#ffcf1f,#f2c11a);--mar:#0c2a7a;--bg:light-dark(#ffffff,#11141f);--ink:light-dark(#101a3a,#eef1fa);--sub:light-dark(#4d5775,#aab2cc);--ln:light-dark(#dde1ec,#2c334a);--cam:light-dark(#f1f3f9,#1a1f30);--azul:light-dark(#1746d1,#8fb0ff);--mal:light-dark(#d42a1c,#ff7a66);--med:light-dark(#9a5b00,#ffb84d);--bien:light-dark(#0b7a4b,#4fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,8vw,56px)}h2{font-size:clamp(28px,5vw,36px)}h3{font-size:24px}p{margin:0}
+.b{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1040px)/2))}
+button,.btn{font:600 17px/1.2 Barlow,system-ui,sans-serif;min-height:48px;padding:12px 20px;border:0;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.pri{background:var(--mar);color:#fff}.sec{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--sol);color:var(--mar);padding-bottom:0}
+#top p{max-width:52ch;margin-top:10px;font-size:17px;font-weight:500}
+.acc{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#vid{position:absolute;width:1px;height:1px;opacity:0}#vid:focus-visible+label{outline:3px solid var(--mar);outline-offset:3px}
+#tira{display:block;width:100%;height:auto;margin-top:12px}
+</style>
+<header class="b" id="top">
+  <h1>Analizador de batida</h1>
+  <p>Sube un vídeo de un remate, un saque en salto o un bloqueo. Te digo qué falla en la batida y cómo corregirlo.</p>
+  <div class="acc">
+    <input type="file" id="vid" accept="video/*"><label class="btn pri" for="vid">Elegir vídeo</label>
+    <button class="sec" id="ej">Ver un ejemplo</button>
+    <button class="sec" id="inst" hidden>Instalar en el móvil</button>
+  </div>
+  <svg id="tira" viewBox="0 -62 1000 482" role="img" aria-label="Secuencia de un remate: carrera, apoyo, punto bajo, despegue y golpeo"></svg>
+</header>
+
+<style>
+#conf{display:grid;gap:22px}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+fieldset{border:0;margin:0;padding:0}legend,.et{font-weight:600;padding:0;margin-bottom:6px;display:block}
+.seg{display:flex;background:var(--cam);border-radius:10px;padding:4px}
+.seg label{flex:1;position:relative;text-align:center;font-weight:600;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;padding:4px 6px;border-radius:7px;line-height:1.15}
+.seg input:checked+span{background:var(--mar);color:#fff}.seg input:focus-visible+span{outline:3px solid var(--azul)}
+select,input[type=number]{font:500 16px Barlow,system-ui,sans-serif;width:100%;height:52px;padding:0 12px;border-radius:10px;border:2px solid var(--ln);background:var(--bg);color:var(--ink)}
+#prev{display:grid;gap:10px}
+.lienzo{position:relative;background:#0b1020;border-radius:12px;overflow:hidden;display:grid;place-items:center}
+.lienzo video,.lienzo canvas{display:block;max-width:100%;max-height:62vh;touch-action:manipulation}
+#marca{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:4px solid #ffcf1f;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px #0c2a7a}
+.fila{display:flex;gap:10px;align-items:center}.fila input[type=range]{flex:1}
+input[type=range]{height:44px;accent-color:var(--azul);width:100%}
+.nota{color:var(--sub);font-size:15px}
+.trucos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;list-style:none;margin:0;padding:18px 0 0;border-top:2px solid var(--ln)}
+.trucos b{display:block}
+progress{width:100%;height:14px;accent-color:var(--azul)}
+#error{color:var(--mal);font-weight:600}
+</style>
+<main>
+<section class="b" id="conf">
+  <div class="ops">
+    <fieldset><legend>Salto</legend><div class="seg"><label><input type="radio" name="tipo" id="t-rem" value="remate" checked><span>Remate o saque</span></label><label><input type="radio" name="tipo" id="t-blo" value="bloqueo"><span>Bloqueo</span></label></div></fieldset>
+    <fieldset><legend>Superficie</legend><div class="seg"><label><input type="radio" name="sup" id="s-are" value="arena" checked><span>Arena</span></label><label><input type="radio" name="sup" id="s-pis" value="pista"><span>Pista</span></label></div></fieldset>
+    <fieldset><legend>Mano de golpeo</legend><div class="seg"><label><input type="radio" name="mano" id="m-der" value="der" checked><span>Derecha</span></label><label><input type="radio" name="mano" id="m-izq" value="izq"><span>Izquierda</span></label></div></fieldset>
+    <label><span class="et">Estatura (cm)</span><input type="number" id="alt" inputmode="numeric" min="90" max="230" value="175"></label>
+    <label><span class="et">Velocidad del vídeo</span><select id="cam"><option value="auto">Detectar sola</option><option value="1">Normal</option><option value="2">Cámara lenta ×2</option><option value="4">Cámara lenta ×4</option><option value="8">Cámara lenta ×8</option></select></label>
+  </div>
+  <div id="prev" hidden>
+    <div class="lienzo" id="caja"><video id="v" playsinline muted preload="auto"></video><div id="marca" hidden></div></div>
+    <div class="fila"><button class="sec" id="play">Reproducir</button><input type="range" id="pos" min="0" max="1000" value="0" aria-label="Posición del vídeo"></div>
+    <p class="nota" id="ayuda">Si hay varias personas o varios saltos, para el vídeo en el salto y toca al jugador.</p>
+    <div class="acc" style="margin:0"><button class="pri" id="ir">Analizar batida</button><button class="sec" id="quita" hidden>Quitar marca</button></div>
+  </div>
+  <div id="carga" hidden aria-live="polite"><p id="paso" style="font-weight:600;margin-bottom:6px"></p><progress id="pro" max="1" value="0"></progress><button class="sec" id="para" style="margin-top:10px">Cancelar</button></div>
+  <p id="error" role="alert" hidden></p>
+  <ul class="trucos">
+    <li><b>Cámara quieta y de lado</b><span class="nota">A la altura de la cadera, con la carrera cruzando la pantalla.</span></li>
+    <li><b>Cuerpo entero</b><span class="nota">Que se vean los pies y las manos desde dos pasos antes hasta la caída.</span></li>
+    <li><b>60 fotogramas o más</b><span class="nota">La cámara lenta del móvil va muy bien.</span></li>
+    <li id="ios" hidden><b>Tenla como una app</b><span class="nota">En Safari pulsa Compartir y luego «Añadir a pantalla de inicio».</span></li>
+    <li><b>El vídeo no sale de tu móvil</b><span class="nota">Todo el análisis se hace aquí, en la página.</span></li>
+  </ul>
+</section>
+
+<style>
+#res{border-top:12px solid var(--sol);display:grid;gap:28px}
+#res>*{min-width:0}
+.cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;max-width:620px}.cifras div{display:grid;align-content:start}.cifras .num{font-size:clamp(34px,10vw,48px);color:var(--azul);white-space:nowrap}.cifras small{font-size:.5em}.cifras .nota{line-height:1.25}
+#rep{display:grid;gap:8px}
+#curva{display:block;width:100%;height:120px;touch-action:none;cursor:pointer}
+.saltos{display:flex;gap:6px}.saltos button{flex:1 1 auto;min-height:44px;padding:8px 4px;font-size:15px;white-space:nowrap;background:var(--cam);color:var(--ink)}.saltos button[aria-pressed=true]{background:var(--mar);color:#fff}
+.fallo{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px 22px;padding:22px 0;border-top:2px solid var(--ln)}
+.fallo canvas{width:100%;border-radius:10px;background:#0b1020;display:block;cursor:pointer}
+.fallo h3{margin-bottom:4px}.niv{font-weight:700}.niv.fallo-n{color:var(--mal)}.niv.mejora{color:var(--med)}
+.fallo dl{margin:10px 0 0;display:grid;gap:10px}.fallo dt{font-weight:700}.fallo dd{margin:0}
+.reg{position:relative;height:16px;border-radius:8px;background:var(--cam);margin:34px 0 6px}
+.reg i{position:absolute;top:0;bottom:0;background:var(--bien);border-radius:4px}
+.reg b{position:absolute;top:-6px;width:6px;height:28px;margin-left:-3px;border-radius:3px;background:var(--ink)}
+.reg span{position:absolute;bottom:24px;transform:translateX(-50%);font:700 20px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.lista{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 28px}
+.lista li{padding:12px 0;border-top:1px solid var(--ln)}.lista b{display:flex;justify-content:space-between;gap:12px}.lista em{font-style:normal;color:var(--bien)}
+.aviso{background:var(--cam);border-radius:10px;padding:14px 16px}.aviso p+p{margin-top:8px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}details li{margin-bottom:8px}a{color:var(--azul)}
+@media(max-width:600px){.fallo{grid-template-columns:minmax(0,1fr)}.fallo canvas{max-width:260px}}
+</style>
+<section class="b" id="res" hidden tabindex="-1">
+  <div>
+    <p class="nota" id="origen"></p>
+    <h2 id="titular"></h2>
+    <div class="cifras" id="cifras"></div>
+  </div>
+  <div class="aviso" id="avisos" hidden></div>
+  <div id="rep">
+    <div class="lienzo"><canvas id="lz"></canvas></div>
+    <div class="saltos" id="evs"></div>
+    <svg id="curva" role="slider" tabindex="0" aria-label="Momento del salto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></svg>
+    <div class="fila"><button class="sec" id="cam-l" style="flex:none">Ver a cámara lenta</button><p class="nota" id="tiempo"></p></div>
+  </div>
+  <div id="bfallos"><h2>Qué corregir</h2><p class="nota" id="nfallos"></p><div id="fallos" style="margin-top:14px"></div></div>
+  <div id="bbien"><h2>Lo que haces bien</h2><ul class="lista" id="bien"></ul></div>
+  <div id="bnd"><h2>Lo que no he podido medir</h2><ul class="lista" id="nd"></ul></div>
+  <details><summary>De dónde salen los valores de referencia</summary>
+    <p class="nota" style="margin-bottom:10px">Los rangos marcados como «estudio» parten de medidas publicadas en jugadores de voleibol, con margen para el error de un vídeo de móvil. Los marcados como «orientativo» son criterios habituales de entrenamiento. Los ángulos pueden variar unos 5 a 10 grados.</p>
+    <ul id="fuentes" style="padding-left:20px;margin:0"></ul></details>
+  <p class="nota">No sustituye a un entrenador ni a un fisioterapeuta. Si te duele al saltar, para y consúltalo.</p>
+</section>
+</main>
+
+<script type="module">
+import { analizar, buscarSalto, FUENTES } from './analisis.js';
+import { simular, postura } from './figura.js';
+
+const $ = i => document.getElementById(i), esp = ms => new Promise(r => setTimeout(r, ms));
+const coma = (n, d = 0) => n.toFixed(d).replace('.', ',');
+const el = (t, txt, c) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (c) e.className = c; return e; };
+
+/* ---------- Dibujo del cuerpo ---------- */
+const HUESOS = [[11, 12], [23, 24], [11, 23], [12, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32]];
+{ // Tira de portada
+  const NS = [[.12, 'Carrera'], [.86, 'Apoyo'], [1.04, 'Punto bajo'], [1.225, 'Despegue'], [1.5, 'Golpeo']], X = [95, 285, 480, 670, 850], E = 168, S = 352;
+  let h = '<path d="M0 340Q250 326 500 342T1000 338V420H0Z" fill="#0c2a7a" opacity=".14"/><path d="M0 354H1000V420H0Z" fill="#0c2a7a"/>';
+  NS.forEach(([t, n], i) => {
+    const P = postura(t, { bajo: .68 }), ox = X[i] - P.caderaL[0] * E, q = a => `${(ox + a[0] * E).toFixed(1)} ${(S - a[1] * E).toFixed(1)}`;
+    const li = (w, c, ...a) => `<polyline points="${a.map(q).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const lej = '#5a6a8c', cer = '#0c2a7a';
+    h += li(17, lej, P.caderaL, P.rodillaL, P.tobilloL) + li(10, lej, P.talonL, P.puntaL) + li(11, lej, P.hombroL, P.codoL, P.munecaL);
+    h += li(31, '#f0432c', P.hombroR, P.caderaR) + li(22, '#0c2a7a', P.caderaR, P.caderaR.map((v, k) => v + (P.rodillaR[k] - v) * .45));
+    h += li(18, cer, P.caderaR, P.rodillaR, P.tobilloR) + li(11, cer, P.talonR, P.puntaR) + li(12, cer, P.hombroR, P.codoR, P.munecaR);
+    const c = q(P.cabeza).split(' '); h += `<circle cx="${c[0]}" cy="${c[1]}" r="18" fill="${cer}"/>`;
+    if (i === 4) { const m = q(P.munecaR).split(' ').map(Number); h += `<g transform="translate(${m[0] + 26} ${m[1] - 20})"><circle r="17" fill="#fff"/><path d="M-17 0Q0 -9 17 0M-8 -15Q2 0 -6 16M8 -15Q0 2 9 14" stroke="#0c2a7a" stroke-width="2.5" fill="none"/></g>`; }
+    h += `<text x="${X[i]}" y="394" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="31">${n}</text>`;
+  });
+  $('tira').innerHTML = h;
+}
+function pintaCuerpo(c, p, esc, foco, gros) {
+  const L = (a, b, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(p[a][0] * esc, p[a][1] * esc); c.lineTo(p[b][0] * esc, p[b][1] * esc); c.stroke(); };
+  c.lineCap = 'round';
+  for (const [a, b] of HUESOS) L(a, b, 'rgba(8,16,48,.75)', gros * 1.9);
+  for (const [a, b] of HUESOS) L(a, b, (a % 2 === 0) && (b % 2 === 0) ? '#ffcf1f' : a % 2 !== b % 2 ? '#fff' : '#7fc4ff', gros);
+  for (const m of foco || []) for (let i = 1; i < m.length; i++) L(m[i - 1], m[i], '#ff4a33', gros * 1.7);
+}
+
+/* ---------- Ajustes recordados ---------- */
+const CL = 'batida-ajustes', campos = ['tipo', 'sup', 'mano'];
+const leer = () => ({ ...Object.fromEntries(campos.map(n => [n, document.querySelector(`[name=${n}]:checked`).value])), alt: $('alt').value, cam: $('cam').value });
+try { const a = JSON.parse(localStorage.getItem(CL) || '{}'); for (const n of campos) { const r = [...document.querySelectorAll(`[name=${n}]`)].find(x => x.value === a[n]); if (r) r.checked = true; } if (a.alt) $('alt').value = a.alt; } catch { }
+$('conf').addEventListener('change', () => { try { localStorage.setItem(CL, JSON.stringify(leer())); } catch { } });
+const opciones = () => { const a = leer(), h = parseFloat(a.alt); return { tipo: a.tipo, sup: a.sup, mano: a.mano, altura: h >= 90 && h <= 230 ? h / 100 : 1.75, factor: a.cam }; };
+
+/* ---------- Vídeo ---------- */
+const v = $('v'); let url = null, marca = null, parar = false, ocupado = false;
+const fallo = m => { $('error').textContent = m || ''; $('error').hidden = !m; };
+$('vid').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f); marca = null; pintaMarca(); fallo(''); $('res').hidden = true; $('prev').hidden = false;
+  v.src = url; v.load(); $('prev').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+v.addEventListener('error', () => { if (v.getAttribute('src')) { fallo('Este navegador no puede abrir ese vídeo. Prueba a exportarlo como MP4 (H.264).'); $('prev').hidden = true; } });
+v.addEventListener('loadedmetadata', () => { if (!v.videoWidth) fallo('El archivo no tiene imagen de vídeo.'); if (v.duration > 20) $('ayuda').textContent = 'El vídeo es largo: páralo justo en el salto que quieres analizar y toca al jugador.'; });
+v.addEventListener('timeupdate', () => { if (!ocupado) $('pos').value = 1000 * v.currentTime / (v.duration || 1); });
+$('pos').addEventListener('input', () => { v.pause(); v.currentTime = $('pos').value / 1000 * (v.duration || 0); });
+$('play').addEventListener('click', () => v.paused ? v.play().catch(() => { }) : v.pause());
+v.addEventListener('play', () => $('play').textContent = 'Pausa'); v.addEventListener('pause', () => $('play').textContent = 'Reproducir');
+v.addEventListener('click', e => { if (ocupado) return; const r = v.getBoundingClientRect(); v.pause(); marca = { t: v.currentTime, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; pintaMarca(); });
+$('quita').addEventListener('click', () => { marca = null; pintaMarca(); });
+function pintaMarca() { $('marca').hidden = $('quita').hidden = !marca; if (marca) { const r = v.getBoundingClientRect(), c = $('caja').getBoundingClientRect(); $('marca').style.left = r.left - c.left + marca.x * r.width + 'px'; $('marca').style.top = r.top - c.top + marca.y * r.height + 'px'; } }
+
+function irA(t) { // salta a un instante y espera a que el fotograma esté pintado
+  return new Promise((ok, no) => {
+    let hecho = 0, pint = !v.requestVideoFrameCallback, bus = 0; const fin = () => { if (!hecho) { hecho = 1; v.removeEventListener('seeked', s); clearTimeout(z); ok(); } };
+    const s = () => { bus = 1; if (pint) requestAnimationFrame(() => fin()); else setTimeout(fin, 70); };
+    if (!pint) v.requestVideoFrameCallback(() => { pint = 1; if (bus) fin(); else setTimeout(() => bus && fin(), 0); });
+    const z = setTimeout(() => hecho || (v.removeEventListener('seeked', s), hecho = 1, no(new Error('buscar'))), 6000);
+    v.addEventListener('seeked', s); v.currentTime = Math.min(Math.max(0, t), Math.max(0, v.duration - .001));
+  });
+}
+
+/* ---------- Detector de postura ---------- */
+let det = null;
+async function bajar(u, peso, av) {
+  const r = await fetch(u); if (!r.ok) throw new Error(`descarga:${u.split('/').pop()} (código ${r.status})`); const rd = r.body.getReader(), tr = []; let n = 0;
+  for (; ;) { const { done, value } = await rd.read(); if (done) break; tr.push(value); n += value.length; av(Math.min(1, n / peso)); }
+  const b = new Uint8Array(n); let o = 0; for (const c of tr) { b.set(c, o); o += c.length; } return b;
+}
+async function detector(av) {
+  if (det) return det;
+  const base = new URL('./detector/', document.baseURI).href; let a = 0, b = 0; const pr = () => av((a * 15 + b * 9.4) / 24.4);
+  // el .wasm se baja antes solo para enseñar el progreso; la librería lo toma después de la caché
+  const [M, , modelo] = await Promise.all([import('./detector/vision_bundle.js'), bajar(base + 'vision_wasm_internal.wasm', 14936533, x => { a = x; pr(); }), bajar(base + 'pose_landmarker_full.task', 9398198, x => { b = x; pr(); })]);
+  det = await M.PoseLandmarker.createFromOptions({ wasmLoaderPath: base + 'vision_wasm_internal.js', wasmBinaryPath: base + 'vision_wasm_internal.wasm' }, { baseOptions: { modelAssetBuffer: modelo, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4 });
+  return det;
+}
+
+/* ---------- Análisis del vídeo ---------- */
+const lz0 = document.createElement('canvas'), cx0 = lz0.getContext('2d', { willReadFrequently: true });
+const mini = document.createElement('canvas'); mini.width = 24; mini.height = 24; const cxm = mini.getContext('2d', { willReadFrequently: true });
+const huella = () => { cxm.drawImage(lz0, 0, 0, 24, 24); return cxm.getImageData(0, 0, 24, 24).data; };
+const igual = (p, q) => { if (!p) return false; let d = 0; for (let i = 0; i < p.length; i += 4) d += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]); return d < 40; };
+const seguir = () => { if (parar) throw new Error('cancelado'); };
+const cad = p => [(p[23][0] + p[24][0]) / 2, (p[23][1] + p[24][1]) / 2];
+const alto = p => { const y = p.map(q => q[1]); return Math.max(...y) - Math.min(...y); };
+
+// Detecta en un recorte del vídeo y devuelve los puntos en píxeles del vídeo completo
+function mirar(D, rec, max) {
+  const W = v.videoWidth, H = v.videoHeight, r = rec || [0, 0, W, H], k = Math.min(1, max / Math.max(r[2], r[3]));
+  lz0.width = Math.max(2, Math.round(r[2] * k)); lz0.height = Math.max(2, Math.round(r[3] * k));
+  cx0.drawImage(v, r[0], r[1], r[2], r[3], 0, 0, lz0.width, lz0.height);
+  return { rec: r, detectar: () => { const s = D.detect(lz0); return s.landmarks.map((lm, i) => ({ p: lm.map(q => [r[0] + q.x * r[2], r[1] + q.y * r[3], q.visibility ?? 1]), w: s.worldLandmarks[i].map(q => [q.x, q.y, q.z]) })); } };
+}
+// Une detecciones sueltas en pistas de una misma persona
+function pistas(cuadros) {
+  const T = [];
+  for (const { t, ps } of cuadros) {
+    const libres = new Set(ps);
+    for (const k of T) {
+      const u = k[k.length - 1]; if (t - u.t > 1.2) continue; let m = null, md = 1e9;
+      for (const q of libres) { const d = Math.hypot(cad(q.p)[0] - cad(u.p)[0], cad(q.p)[1] - cad(u.p)[1]) / alto(u.p); if (d < md && d < .9) { md = d; m = q; } }
+      if (m) { k.push({ t, ...m }); libres.delete(m); }
+    }
+    for (const q of libres) T.push([{ t, ...q }]);
+  }
+  return T;
+}
+
+$('para').addEventListener('click', () => parar = true);
+$('ir').addEventListener('click', async () => {
+  if (ocupado || !v.videoWidth) return; ocupado = true; parar = false; fallo(''); $('ir').disabled = true; $('carga').hidden = false; $('res').hidden = true;
+  const paso = (t, x) => { $('paso').textContent = t; $('pro').value = x; }, op = opciones(), t0 = v.currentTime; let luz = null;
+  $('carga').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  try {
+    try { luz = await navigator.wakeLock?.request('screen'); } catch { } // que no se apague la pantalla
+    try { await v.play(); } catch { } v.pause();
+    paso('Descargando el detector (solo la primera vez)…', 0);
+    const D = await detector(x => paso('Descargando el detector (solo la primera vez)…', x * .25)); seguir();
+
+    // 1. Barrido rápido para encontrar el salto y a la persona
+    const dur = v.duration, foco = marca ? marca.t : t0; let ini = 0, fin = dur;
+    if (dur > 20) { ini = Math.max(0, foco - 9); fin = Math.min(dur, foco + 9); }
+    const dt = Math.max(.1, (fin - ini) / 150), cu = [];
+    for (let t = ini; t < fin; t += dt) { seguir(); await irA(t); cu.push({ t: v.currentTime, ps: mirar(D, null, 960).detectar() }); paso('Buscando el salto…', .25 + .3 * (t - ini) / (fin - ini)); await esp(0); }
+    let T = pistas(cu).filter(k => k.length >= 5), eleg = null;
+    if (!T.length) throw new Error('nadie');
+    if (marca) {
+      const mx = marca.x * v.videoWidth, my = marca.y * v.videoHeight; let md = 1e9;
+      for (const k of T) { const u = k.reduce((m, q) => Math.abs(q.t - marca.t) < Math.abs(m.t - marca.t) ? q : m); const d = Math.hypot(cad(u.p)[0] - mx, cad(u.p)[1] - my) + 200 * Math.abs(u.t - marca.t); if (d < md) { md = d; eleg = k; } }
+      const s = buscarSalto(eleg, op.altura, marca.t); eleg = s && { k: eleg, s };
+    } else for (const k of T) { const s = buscarSalto(k, op.altura); if (s && (!eleg || s.salto > eleg.s.salto)) eleg = { k, s }; }
+    if (!eleg) throw new Error('salto');
+
+    // 2. Pasada fina, siguiendo a la persona de cerca
+    const f = op.factor === 'auto' ? eleg.s.factor : +op.factor, A = Math.max(0, eleg.s.t - 1.55 * f), B = Math.min(dur, eleg.s.t + .65 * f), st = f / 60;
+    const cerca = t => { const k = eleg.k; let i = k.findIndex(q => q.t >= t); if (i < 0) i = k.length - 1; const q = k[i], u = k[Math.max(0, i - 1)], s = q.t > u.t ? Math.min(1, Math.max(0, (t - u.t) / (q.t - u.t))) : 0; const c = cad(q.p), d = cad(u.p); return { x: d[0] + (c[0] - d[0]) * s, y: d[1] + (c[1] - d[1]) * s, h: Math.max(alto(q.p), alto(u.p)) }; };
+    const fr = [], cua = []; let ant = null, ultT = -1, lado = 0;
+    for (let i = Math.floor(eleg.k.length / 2), n = 0; n < eleg.k.length; n++) lado = Math.max(lado, alto(eleg.k[n].p));
+    lado *= 1.75; const W = v.videoWidth, H = v.videoHeight, rw = Math.min(W, lado), rh = Math.min(H, lado);
+    for (let t = A + st * .3; t < B; t += st) {
+      seguir(); await irA(t); const c = cerca(t), rec = [Math.min(W - rw, Math.max(0, c.x - rw / 2)), Math.min(H - rh, Math.max(0, c.y - rh / 2)), rw, rh].map(Math.round);
+      // ¿fotograma repetido? se compara el cuadro completo
+      mirar(D, null, 160); const hu = huella(); paso('Midiendo la batida…', .55 + .44 * (t - A) / (B - A));
+      if (igual(ant, hu)) continue; ant = hu;
+      const m = mirar(D, rec, 640), ps = m.detectar(); let q = null, md = 1e9;
+      const ref = fr.length && t - ultT < .25 * f ? cad(fr[fr.length - 1].p) : [c.x, c.y];
+      for (const x of ps) { const d = Math.hypot(cad(x.p)[0] - ref[0], cad(x.p)[1] - ref[1]); if (d < md) { md = d; q = x; } }
+      if (q && md < c.h * .6) { fr.push({ t, ...q }); ultT = t; const im = document.createElement('canvas'); im.width = lz0.width; im.height = lz0.height; im.getContext('2d').drawImage(lz0, 0, 0); cua.push({ im, rec }); }
+      await esp(0);
+    }
+    const r = analizar(fr, op); if (r.error) throw new Error('medir:' + r.error);
+    paso('Listo', 1); mostrar(r, cua, op, false);
+  } catch (e) {
+    const m = String(e.message || e); if (m !== 'cancelado') console.error(e);
+    fallo(m === 'cancelado' ? '' : m === 'nadie' ? 'No veo a nadie de cuerpo entero. Prueba con un vídeo más cercano y con buena luz.' : m === 'salto' ? 'Veo a la persona, pero no encuentro el salto. Para el vídeo en el salto, toca al jugador y vuelve a analizar.' : m.startsWith('medir:') ? m.slice(6) + ' Para el vídeo en el salto, toca al jugador y vuelve a analizar.' : m === 'buscar' ? 'El navegador no consigue avanzar por el vídeo. Prueba a exportarlo como MP4.' : 'No he podido cargar el detector. Comprueba la conexión y vuelve a intentarlo. Detalle: ' + m.replace('descarga:', '').slice(0, 120));
+  } finally { ocupado = false; $('ir').disabled = false; $('carga').hidden = true; luz?.release().catch(() => { }); }
+});
+
+/* ---------- Resultados ---------- */
+let R = null, C = null, foco = [], cur = 0, anim = 0;
+function escena(cv, i, foc, ancho) { // pinta un fotograma con el cuerpo encima
+  const q = R.puntos[i], c = cv.getContext('2d'); let w, h, ox, oy, k;
+  if (C) { const { im, rec } = C[i]; w = im.width; h = im.height; k = w / rec[2]; ox = rec[0]; oy = rec[1]; cv.width = w; cv.height = h; c.drawImage(im, 0, 0); }
+  else {
+    w = 560; h = 560; k = 1.15; const X = (q.p[23][0] + q.p[24][0]) / 2; ox = X - w / 2 / k; oy = 650 - h / k; cv.width = w; cv.height = h;
+    c.fillStyle = '#86c5f2'; c.fillRect(0, 0, w, h); c.fillStyle = '#2f77c9'; c.fillRect(0, h * .62, w, h); c.fillStyle = '#eac87c'; c.fillRect(0, h * .80, w, h);
+    c.fillStyle = '#d6b061'; for (let j = -2; j < 12; j++) { const x = (j * 90 - ox * k) % 900; c.beginPath(); c.ellipse(x < -60 ? x + 990 : x, h * .93, 34, 5, 0, 0, 7); c.fill(); }
+  }
+  const p = q.p.map(z => [z[0] - ox, z[1] - oy]), g = Math.max(3, h / 110);
+  if (!C) { c.fillStyle = '#0c2a7a'; const n = p[0]; c.beginPath(); c.arc((n[0] - 10) * k, n[1] * k, 21, 0, 7); c.fill(); }
+  pintaCuerpo(c, p, k, foc, C ? g : 11);
+}
+function ver(i, foc) {
+  cur = Math.max(0, Math.min(R.puntos.length - 1, i)); if (foc) foco = foc; escena($('lz'), cur, foco);
+  const t = R.puntos[cur].t, td = R.eventos.find(e => e.n === 'Despegue').t, d = (t - td) / R.factor;
+  $('tiempo').textContent = Math.abs(d) < .009 ? 'En el despegue' : `${coma(Math.abs(d), 2)} s ${d < 0 ? 'antes' : 'después'} del despegue`;
+  let best = null; for (const b of $('evs').children) { const on = Math.abs(+b.dataset.i - cur) < 1; b.setAttribute('aria-pressed', on); }
+  $('curva').setAttribute('aria-valuenow', Math.round(100 * cur / (R.puntos.length - 1))); $('curva').setAttribute('aria-valuetext', $('tiempo').textContent); dibCurva();
+}
+const cercano = t => R.puntos.reduce((m, q, i) => Math.abs(q.t - t) < Math.abs(R.puntos[m].t - t) ? i : m, 0);
+function dibCurva() {
+  const s = $('curva'), w = s.clientWidth || 600, h = 120, cv = R.curva, t0 = cv[0][0], t1 = cv[cv.length - 1][0], ys = cv.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = t => 8 + (w - 16) * (t - t0) / (t1 - t0), Y = y => 104 - 78 * (y - y0) / (y1 - y0); s.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const pt = cv.map(q => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L');
+  s.innerHTML = `<text x="8" y="14" font-size="14" fill="var(--sub)">Altura de la cadera</text><path d="M${pt}L${X(t1)} 112L${X(t0)} 112Z" fill="var(--sol)" opacity=".35"/><path d="M${pt}" fill="none" stroke="var(--azul)" stroke-width="3" stroke-linejoin="round"/>` +
+    R.eventos.map(e => { const i = cercano(e.t); return `<circle cx="${X(e.t)}" cy="${Y(ys[i])}" r="6" fill="var(--bg)" stroke="var(--azul)" stroke-width="3"/>`; }).join('') +
+    `<path d="M${X(cv[cur][0])} 20V112" stroke="var(--mal)" stroke-width="3"/>`;
+}
+{ const s = $('curva'); let on = false; const mv = e => { const r = s.getBoundingClientRect(), q = (e.clientX - r.left - 8) / (r.width - 16), cv = R.curva; alto1(); ver(cercano(cv[0][0] + Math.max(0, Math.min(1, q)) * (cv[cv.length - 1][0] - cv[0][0]))); };
+  s.addEventListener('pointerdown', e => { on = true; s.setPointerCapture(e.pointerId); mv(e); }); s.addEventListener('pointermove', e => on && mv(e)); for (const n of ['pointerup', 'pointercancel']) s.addEventListener(n, () => on = false);
+  s.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); alto1(); ver(cur + d); } });
+  const ro = new ResizeObserver(() => R && dibCurva()); ro.observe(s); }
+function alto1() { cancelAnimationFrame(anim); anim = 0; $('cam-l').textContent = 'Ver a cámara lenta'; }
+$('cam-l').addEventListener('click', () => {
+  if (anim) return alto1(); $('cam-l').textContent = 'Parar'; foco = [];
+  if (cur >= R.puntos.length - 2) cur = 0; const t0 = R.puntos[cur].t, z = performance.now();
+  const p = n => { const t = t0 + (n - z) / 1000 * R.factor / 5; if (t > R.puntos[R.puntos.length - 1].t) return alto1(); const i = cercano(t); if (i !== cur) ver(i); anim = requestAnimationFrame(p); }; anim = requestAnimationFrame(p);
+});
+
+const val = m => typeof m.valor === 'number' ? coma(m.valor, m.dec) + m.u : m.valor;
+function mostrar(r, cuadros, op, ejemplo) {
+  alto1(); R = r; C = cuadros; foco = []; $('res').hidden = false;
+  const F = r.fallos, sup = op.sup === 'arena' ? 'arena' : 'pista';
+  $('origen').textContent = (ejemplo ? 'Ejemplo con una figura simulada. ' : '') + (op.tipo === 'remate' ? 'Remate o saque en salto' : 'Bloqueo') + ' en ' + sup + (r.factor > 1 ? `, cámara lenta ×${r.factor}` : '');
+  $('titular').textContent = F.length ? F[0].texto.t + (F.length > 1 ? ': empieza por ahí' : '') : r.bien.length >= 4 ? 'Batida limpia: no veo fallos claros' : 'No veo fallos claros, pero he medido poco';
+  $('cifras').replaceChildren(...[['Altura del salto', Math.round(r.salto * 100), 'cm'], r.batida && ['De apoyo a despegue', coma(r.batida, 2), 's'], r.vuelo && ['Tiempo en el aire', coma(r.vuelo, 2), 's']].filter(Boolean).map(([n, x, u]) => { const d = el('div'), s = el('span', x, 'num'); s.append(el('small', ' ' + u)); d.append(s, el('span', n, 'nota')); return d; }));
+  $('avisos').hidden = !r.avisos.length; $('avisos').replaceChildren(...r.avisos.map(t => el('p', t)));
+  $('evs').replaceChildren(...r.eventos.map(e => { const b = el('button', e.n); b.dataset.i = cercano(e.t); b.onclick = () => { alto1(); ver(+b.dataset.i, []); }; return b; }));
+
+  $('bfallos').hidden = !F.length; const graves = F.filter(m => m.estado === 'fallo').length;
+  $('nfallos').textContent = `${F.length === 1 ? 'Un punto' : F.length + ' puntos'}, de más a menos importante.` + (F.length > 2 ? ' Trabaja uno o dos cada vez.' : '');
+  $('fallos').replaceChildren(...F.map(m => {
+    const a = el('article', null, 'fallo'), cv = el('canvas'), d = el('div'); escena(cv, m.i, m.marca); cv.title = 'Ver este momento';
+    cv.onclick = () => { alto1(); ver(m.i, m.marca); $('rep').scrollIntoView({ behavior: 'smooth' }); };
+    const n = el('p'); n.append(el('span', m.estado === 'fallo' ? 'Fallo' : 'Mejorable', 'niv ' + (m.estado === 'fallo' ? 'fallo-n' : 'mejora')), ' · ' + m.nombre);
+    d.append(el('h3', m.texto.t), n);
+    if (m.esc) {
+      const x = z => Math.max(0, Math.min(100, 100 * (z - m.esc[0]) / (m.esc[1] - m.esc[0]))), g = el('div', null, 'reg'), z = el('i'), b = el('b'), s = el('span', val(m)), p = x(m.valor);
+      z.style.left = x(m.ok[0]) + '%'; z.style.right = 100 - x(m.ok[1]) + '%'; b.style.left = p + '%'; s.style.left = Math.max(9, Math.min(91, p)) + '%'; g.append(z, b, s);
+      d.append(g);
+    }
+    d.append(el('p', `Objetivo: ${m.ref}${m.esc ? m.estudio ? ' (estudio)' : ' (orientativo)' : ''}`, 'nota'));
+    const dl = el('dl'); for (const [k, t] of [['Qué pasa', m.texto.q], ['Cómo corregirlo', m.texto.c], ['Ejercicio', m.texto.e]]) { const q = el('div'); q.append(el('dt', k), el('dd', t)); dl.append(q); }
+    d.append(dl); a.append(cv, d); return a;
+  }));
+  const li = (n, x, t) => { const l = el('li'), q = el('b', n); if (x) q.append(el('em', x)); l.append(q, el('span', t, 'nota')); return l; };
+  $('bbien').hidden = !r.bien.length; $('bien').replaceChildren(...r.bien.map(m => li(m.nombre, val(m), m.bien)));
+  $('bnd').hidden = !r.sinMedir.length; $('nd').replaceChildren(...r.sinMedir.map(m => li(m.nombre, '', m.nd)));
+  ver(F.length ? F[0].i : cercano(r.eventos.find(e => e.n === 'Despegue').t), F.length ? F[0].marca : []);
+  $('res').focus({ preventScroll: true }); $('res').scrollIntoView({ behavior: 'smooth' });
+}
+$('fuentes').replaceChildren(...FUENTES.map(([n, u, d]) => { const l = el('li'), x = el('a', n); x.href = u; l.append(x, '. ' + d); return l; }));
+$('ej').addEventListener('click', () => { if (ocupado) return; const op = { ...opciones(), tipo: 'remate', mano: 'der', altura: 1.8, factor: 'auto' }; mostrar(analizar(simular({ salto: .38, bajo: .72, atras: 42, vuelo: 2.2, adelanto: .16, brazoIzq: 58 }), op), null, op, true); });
+
+/* ---------- Instalación y uso sin conexión ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+let inst = null; const puesta = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; $('inst').hidden = false; });
+addEventListener('appinstalled', () => $('inst').hidden = true);
+$('inst').addEventListener('click', async () => { if (!inst) return; const i = inst; inst = null; $('inst').hidden = true; i.prompt(); });
+$('ios').hidden = puesta || !(/iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+</script>
+</body>
+</html>

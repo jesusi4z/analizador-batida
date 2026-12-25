@@ -1,0 +1,18 @@
+import {simular,postura} from '../figura.js'; import {analizar,buscarSalto} from '../analisis.js';
+const show=(n,r)=>{ if(r.error) return console.log(n,'ERROR',r.error);
+ console.log(`\n## ${n} f=${r.factor} fps=${r.fps.toFixed(0)} salto=${(r.salto*100).toFixed(0)}cm (t:${(r.saltoT*100).toFixed(0)}) gr=${r.gr.toFixed(2)} vuelo=${r.vuelo?.toFixed(2)} batida=${r.batida?.toFixed(2)} lat=${r.lateral} perfil=${r.perfil} fr=${r.frente.toFixed(2)}`);
+ console.log(' ev',r.eventos.map(e=>e.n+' '+(e.t/r.factor).toFixed(3)).join(' | '));
+ for(const m of r.medidas) console.log('  ',m.estado.padEnd(6),m.id.padEnd(10),typeof m.valor==='number'?m.valor.toFixed(2):m.valor, m.texto?.t||m.nd||''); if(r.avisos.length)console.log('  avisos',r.avisos)};
+const o={altura:1.8};
+console.log('verdad: apoyo .860 bajo 1.040 despegue 1.220 alto',(1.22+Math.sqrt(2*.45/9.81)).toFixed(3),'salto 45');
+show('correcto',analizar(simular(),o));
+show('correcto arena 30fps ruido',analizar(simular({fps:30},{ruido:3}),{...o,sup:'arena'}));
+show('lento x4 auto',analizar(simular({fps:240},{lento:4,ruido:2}),o));
+show('lento x8 auto',analizar(simular({fps:240},{lento:8,ruido:2}),o));
+show('hacia izquierda', analizar(simular().map(f=>({...f,p:f.p.map(([x,y,v])=>[1280-x,y,v]),w:f.w.map(([x,y,z])=>[-x,y,z])})),o));
+show('giro 35', analizar(simular({}, {giro:.6,ruido:1}),o));
+show('fallos',analizar(simular({salto:.3,bajo:.80,atras:35,vuelo:2.3,adelanto:.1,brazoIzq:55,tronco:12,carrera:2.4}),o));
+show('bloqueo',analizar(simular({tipo:'bloqueo'}),{...o,tipo:'bloqueo'}));
+show('bloqueo frente',analizar(simular({tipo:'bloqueo'},{giro:Math.PI/2,x0:500}),{...o,tipo:'bloqueo'}));
+const c=simular({fps:10}); console.log('barrido 10fps',buscarSalto(c,1.8)); console.log('barrido x4',buscarSalto(simular({fps:40},{lento:4}),1.8));
+console.log('sin salto',analizar(simular().slice(0,50),o).error);

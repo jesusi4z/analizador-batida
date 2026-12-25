@@ -124,6 +124,7 @@ progress{width:100%;height:14px;accent-color:var(--azul)}
 .lista li{padding:12px 0;border-top:1px solid var(--ln)}.lista b{display:flex;justify-content:space-between;gap:12px}.lista em{font-style:normal;color:var(--bien)}
 .aviso{background:var(--cam);border-radius:10px;padding:14px 16px}.aviso p+p{margin-top:8px}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}details li{margin-bottom:8px}a{color:var(--azul)}
+#exp{margin-top:22px;display:grid;gap:12px;justify-items:start}#exp-carga{display:grid;gap:10px;width:100%;max-width:420px;justify-items:start}#exp-paso{font-weight:600}#exp-v{display:block;width:min(100%,300px);aspect-ratio:9/16;border-radius:12px;background:#0c2a7a}#exp-mal{color:var(--mal);font-weight:600}#exp a.btn{text-decoration:none;color:inherit}
 @media(max-width:600px){.fallo{grid-template-columns:minmax(0,1fr)}.fallo canvas{max-width:260px}}
 </style>
 <section class="b" id="res" hidden tabindex="-1">
@@ -131,6 +132,12 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <p class="nota" id="origen"></p>
     <h2 id="titular"></h2>
     <div class="cifras" id="cifras"></div>
+    <div id="exp">
+      <button class="pri" id="exp-ir">Crear vídeo del análisis</button>
+      <div id="exp-carga" hidden aria-live="polite"><p id="exp-paso">Creando el vídeo…</p><progress id="exp-pro" max="1" value="0"></progress><button class="sec" id="exp-para">Cancelar</button></div>
+      <div id="exp-listo" hidden><video id="exp-v" playsinline controls loop muted></video><div class="acc"><button class="pri" id="exp-com">Compartir</button><a class="btn sec" id="exp-baja">Descargar</a></div></div>
+      <p id="exp-mal" role="alert" hidden></p>
+    </div>
   </div>
   <div class="aviso" id="avisos" hidden></div>
   <div id="rep">
@@ -152,6 +159,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <script type="module">
 import { analizar, buscarSalto, FUENTES } from './analisis.js';
 import { simular, postura } from './figura.js';
+import { crearVideo } from './exportar.js';
 
 const $ = i => document.getElementById(i), esp = ms => new Promise(r => setTimeout(r, ms));
 const coma = (n, d = 0) => n.toFixed(d).replace('.', ',');
@@ -322,7 +330,7 @@ function escena(cv, i, foc, ancho) { // pinta un fotograma con el cuerpo encima
   const q = R.puntos[i], c = cv.getContext('2d'); let w, h, ox, oy, k;
   if (C) { const { im, rec } = C[i]; w = im.width; h = im.height; k = w / rec[2]; ox = rec[0]; oy = rec[1]; cv.width = w; cv.height = h; c.drawImage(im, 0, 0); }
   else {
-    w = 560; h = 560; k = 1.15; const X = (q.p[23][0] + q.p[24][0]) / 2; ox = X - w / 2 / k; oy = 650 - h / k; cv.width = w; cv.height = h;
+    w = 560; h = 560; k = 1; const X = (q.p[23][0] + q.p[24][0]) / 2; ox = X - w / 2 / k; oy = 650 - h / k; cv.width = w; cv.height = h;
     c.fillStyle = '#86c5f2'; c.fillRect(0, 0, w, h); c.fillStyle = '#2f77c9'; c.fillRect(0, h * .62, w, h); c.fillStyle = '#eac87c'; c.fillRect(0, h * .80, w, h);
     c.fillStyle = '#d6b061'; for (let j = -2; j < 12; j++) { const x = (j * 90 - ox * k) % 900; c.beginPath(); c.ellipse(x < -60 ? x + 990 : x, h * .93, 34, 5, 0, 0, 7); c.fill(); }
   }
@@ -357,11 +365,33 @@ $('cam-l').addEventListener('click', () => {
   const p = n => { const t = t0 + (n - z) / 1000 * R.factor / 5; if (t > R.puntos[R.puntos.length - 1].t) return alto1(); const i = cercano(t); if (i !== cur) ver(i); anim = requestAnimationFrame(p); }; anim = requestAnimationFrame(p);
 });
 
+/* ---------- Vídeo con el resultado ---------- */
+let titExp = '', turno = 0, urlExp = null, archivo = null;
+function limpiaExp() { turno++; $('exp-v').pause(); $('exp-v').removeAttribute('src'); if (urlExp) URL.revokeObjectURL(urlExp); urlExp = archivo = null; $('exp-ir').hidden = false; $('exp-carga').hidden = $('exp-listo').hidden = $('exp-mal').hidden = true; }
+$('exp-para').addEventListener('click', limpiaExp);
+$('exp-ir').addEventListener('click', async () => {
+  limpiaExp(); const yo = turno, r = R; alto1(); $('exp-ir').hidden = true; $('exp-carga').hidden = false; $('exp-pro').value = 0;
+  try {
+    const b = await crearVideo({ r, escena, valor: val, titulo: titExp }, x => { if (yo === turno) { $('exp-pro').value = x; $('exp-paso').textContent = `Creando el vídeo… ${Math.round(x * 100)} %`; } }, () => yo !== turno);
+    if (yo !== turno) return;
+    const d = new Date(), n = z => String(z).padStart(2, '0'), ext = b.type.includes('mp4') ? 'mp4' : 'webm';
+    archivo = new File([b], `batida-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}.${ext}`, { type: b.type });
+    urlExp = URL.createObjectURL(archivo); $('exp-v').src = urlExp; $('exp-baja').href = urlExp; $('exp-baja').download = archivo.name;
+    let com = false; try { com = !!navigator.canShare?.({ files: [archivo] }); } catch { } $('exp-com').hidden = !com;
+    $('exp-carga').hidden = true; $('exp-listo').hidden = false; $('exp-v').play().catch(() => { });
+  } catch (e) {
+    if (yo !== turno) return; console.error(e); limpiaExp(); $('exp-mal').hidden = false;
+    $('exp-mal').textContent = e.message === 'sin-soporte' ? 'Este navegador no puede crear vídeos. Prueba con Chrome o Safari actualizados.' : 'No he podido crear el vídeo. Vuelve a intentarlo.';
+  }
+});
+$('exp-com').addEventListener('click', () => navigator.share({ files: [archivo], title: 'Mi batida' }).catch(e => { if (e.name !== 'AbortError') { $('exp-mal').hidden = false; $('exp-mal').textContent = 'No se ha podido compartir. Usa Descargar.'; } }));
+
 const val = m => typeof m.valor === 'number' ? coma(m.valor, m.dec) + m.u : m.valor;
 function mostrar(r, cuadros, op, ejemplo) {
   alto1(); R = r; C = cuadros; foco = []; $('res').hidden = false;
   const F = r.fallos, sup = op.sup === 'arena' ? 'arena' : 'pista';
   $('origen').textContent = (ejemplo ? 'Ejemplo con una figura simulada. ' : '') + (op.tipo === 'remate' ? 'Remate o saque en salto' : 'Bloqueo') + ' en ' + sup + (r.factor > 1 ? `, cámara lenta ×${r.factor}` : '');
+  limpiaExp(); titExp = $('origen').textContent;
   $('titular').textContent = F.length ? F[0].texto.t + (F.length > 1 ? ': empieza por ahí' : '') : r.bien.length >= 4 ? 'Batida limpia: no veo fallos claros' : 'No veo fallos claros, pero he medido poco';
   $('cifras').replaceChildren(...[['Altura del salto', Math.round(r.salto * 100), 'cm'], r.batida && ['De apoyo a despegue', coma(r.batida, 2), 's'], r.vuelo && ['Tiempo en el aire', coma(r.vuelo, 2), 's']].filter(Boolean).map(([n, x, u]) => { const d = el('div'), s = el('span', x, 'num'); s.append(el('small', ' ' + u)); d.append(s, el('span', n, 'nota')); return d; }));
   $('avisos').hidden = !r.avisos.length; $('avisos').replaceChildren(...r.avisos.map(t => el('p', t)));

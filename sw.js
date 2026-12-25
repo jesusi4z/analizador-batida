@@ -2,7 +2,7 @@
 // El detector, las fuentes y los iconos pesan y no cambian: se guardan la primera vez.
 // Al cambiar de detector, sube el número de FIJO.
 const APP = 'batida-app-v1', FIJO = 'batida-fijo-v1';
-const BASE = ['./', 'analisis.js', 'figura.js', 'manifest.webmanifest', 'iconos/icono-192.png'];
+const BASE = ['./', 'analisis.js', 'figura.js', 'exportar.js', 'librerias/mp4-muxer.js', 'manifest.webmanifest', 'iconos/icono-192.png'];
 const enCurso = new Map();
 
 const LETRA = ['barlow-latin-400', 'barlow-latin-500', 'barlow-latin-600', 'barlow-latin-700', 'barlow-condensed-latin-600', 'barlow-condensed-latin-700'].map(f => `fuentes/${f}-normal.woff2`);

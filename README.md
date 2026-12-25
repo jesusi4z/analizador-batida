@@ -19,6 +19,7 @@ Se puede instalar en el móvil desde el navegador y funciona sin conexión despu
 | `index.html` | Pantalla, lectura del vídeo y resultados |
 | `analisis.js` | Medidas, límites de cada fallo, correcciones y ejercicios |
 | `figura.js` | Salto simulado para la portada, el ejemplo y las pruebas |
+| `exportar.js` | Vídeo MP4 con el resultado para compartir |
 | `sw.js` | Uso sin conexión |
 | `pruebas/sim.mjs` | Comprueba el análisis con saltos de medidas conocidas: `node pruebas/sim.mjs` |
 | `detector/` | MediaPipe Pose (Google) |
@@ -32,4 +33,5 @@ Los ángulos pueden variar unos 5 a 10 grados. Los límites marcados como «estu
 ## Software de terceros
 
 - [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.3.0 y su modelo Pose Landmarker, de Google, con licencia Apache 2.0 (`detector/LICENSE`).
+- [mp4-muxer](https://www.npmjs.com/package/mp4-muxer) 5.2.2, con licencia MIT (`librerias/mp4-muxer.LICENSE`).
 - Fuentes Barlow y Barlow Condensed, con licencia SIL Open Font (`fuentes/LICENSE.txt`).
